@@ -1,129 +1,108 @@
 import streamlit as st
-from PyPDF2 import PdfReader
+import PyPDF2
 import google.generativeai as genai
 from dotenv import load_dotenv
 import os
 
-# Load API Key
+# Load API key
 load_dotenv()
+genai.configure(api_key=os.getenv("GOOGLE_API_KEY"))
 
-api_key = os.getenv("GEMINI_API_KEY")
-
-genai.configure(api_key=api_key)
-
-model = genai.GenerativeModel("gemini-2.5-flash")
-
-# Page Setup
+# Page settings
 st.set_page_config(
     page_title="AI Study Assistant",
     page_icon="📚",
     layout="wide"
 )
 
+# Sidebar
+st.sidebar.title("📚 AI Study Assistant")
+st.sidebar.write("Your personal exam preparation assistant.")
+
+st.sidebar.markdown("---")
+
+st.sidebar.info(
+    """
+    Features:
+    - Upload PDF Notes
+    - Extract Text
+    - Generate AI Summary
+    - Exam Preparation Support
+    """
+)
+
+# Main Title
 st.title("📚 AI Study Assistant")
 
-st.write("Upload your PDF notes and let AI help you study.")
+st.markdown(
+    """
+    Upload your PDF notes and generate a concise AI-powered summary
+    to help you prepare for exams faster.
+    """
+)
 
-# Upload PDF
 uploaded_file = st.file_uploader(
     "Choose a PDF file",
     type=["pdf"]
 )
 
-if uploaded_file:
+if uploaded_file is not None:
 
     st.success("PDF uploaded successfully!")
 
-    st.write("File Name:", uploaded_file.name)
+    pdf_reader = PyPDF2.PdfReader(uploaded_file)
 
-    # Read PDF
-    pdf_reader = PdfReader(uploaded_file)
-
-    pdf_text = ""
+    text = ""
 
     for page in pdf_reader.pages:
-        text = page.extract_text()
+        page_text = page.extract_text()
 
-        if text:
-            pdf_text += text
+        if page_text:
+            text += page_text
 
-    # Show PDF Content
-    st.subheader("PDF Content")
+    st.subheader("📄 File Details")
+    st.write(f"**File Name:** {uploaded_file.name}")
+
+    st.subheader("📖 Extracted Text Preview")
 
     st.text_area(
-        "Extracted Text",
-        pdf_text[:3000],
+        "Preview",
+        text[:2000],
         height=250
     )
 
-    col1, col2 = st.columns(2)
+    if st.button("🚀 Generate Exam Summary"):
 
-    # SUMMARY BUTTON
-    with col1:
-
-        if st.button("📝 Generate Summary"):
+        with st.spinner("Generating summary..."):
 
             try:
 
-                with st.spinner("Generating summary..."):
+                model = genai.GenerativeModel("gemini-2.5-flash")
 
-                    prompt = f"""
-                    Create an exam-oriented summary of the following study material.
+                prompt = f"""
+                Create an exam-oriented summary from the following notes.
 
-                    Requirements:
-                    - Use simple language
-                    - Use bullet points
-                    - Highlight important concepts
-                    - Make it suitable for revision
+                Notes:
+                {text[:10000]}
 
-                    Content:
+                Requirements:
+                - Use headings
+                - Use bullet points
+                - Highlight important concepts
+                - Make it easy for exam revision
+                """
 
-                    {pdf_text[:12000]}
-                    """
+                response = model.generate_content(prompt)
 
-                    response = model.generate_content(prompt)
+                st.subheader("🧠 AI Generated Summary")
 
-                    st.subheader("📖 AI Summary")
-
-                    st.write(response.text)
-
-            except Exception as e:
-
-                st.error(f"Error: {e}")
-
-    # MCQ BUTTON
-    with col2:
-
-        if st.button("🎯 Generate MCQs"):
-
-            try:
-
-                with st.spinner("Generating MCQs..."):
-
-                    prompt = f"""
-                    Create 15 multiple-choice questions from the following study material.
-
-                    Format:
-
-                    Q1.
-                    A)
-                    B)
-                    C)
-                    D)
-
-                    Answer:
-
-                    Study Material:
-
-                    {pdf_text[:12000]}
-                    """
-
-                    response = model.generate_content(prompt)
-
-                    st.subheader("🎯 AI Generated MCQs")
-
-                    st.write(response.text)
+                st.markdown(response.text)
 
             except Exception as e:
-
                 st.error(f"Error: {e}")
+
+st.markdown("---")
+
+st.caption(
+    "Built using Python, Streamlit, PyPDF2 and Gemini AI"
+)
